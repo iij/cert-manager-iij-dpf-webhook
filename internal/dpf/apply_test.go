@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -252,7 +254,7 @@ func TestApplyPlanError(t *testing.T) {
 	}
 }
 
-// D-15: 排他の保持者はロックオーナー、保持期間は 2 分 (既定)。
+// D-15 / D-24: 排他の保持者はロックオーナーに取得ごとの接尾辞を付けたもの、保持期間は 2 分 (既定)。
 func TestApplyLockConfiguration(t *testing.T) {
 	srv := dpftest.New(t, applyZone())
 	var lockValue string
@@ -264,8 +266,8 @@ func TestApplyLockConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner, deadline, ok := parseLock(lockValue)
-	if !ok || owner != testOwner {
-		t.Fatalf("lock value = %q", lockValue)
+	if !ok || !holderPattern.MatchString(owner) {
+		t.Fatalf("lock value = %q, want %s-<8 hex digits>-<deadline>", lockValue, testOwner)
 	}
 	ttl := time.Unix(deadline, 0).Sub(start)
 	if ttl < dpf.DefaultLockTTL-5*time.Second || ttl > dpf.DefaultLockTTL+5*time.Second {
@@ -273,24 +275,78 @@ func TestApplyLockConfiguration(t *testing.T) {
 	}
 }
 
-// FR-048: 32 文字を超えるロックオーナーは書き込みを試みずに失敗する。
+// holderPattern はロックの保持者の形式である (FR-048a)。
+var holderPattern = regexp.MustCompile(`^` + testOwner + `-[0-9a-f]{8}$`)
+
+// FR-048a / D-24: 保持者は取得ごとに異なる。
+func TestApplyLockHolderUniquePerAcquisition(t *testing.T) {
+	srv := dpftest.New(t, applyZone())
+	var holders []string
+	srv.BeforeAtomic = func(s *dpftest.Server) {
+		owner, _, _ := parseLock(s.Zone("zone0000000001").Labels["lock.dpf-go"])
+		holders = append(holders, owner)
+	}
+	c := newClient(t, srv)
+	zone, fqdn := target()
+	for _, key := range []string{"KEY1", "KEY2"} {
+		if _, err := c.Apply(context.Background(), zone, fqdn, opts(), noRecheck, presentPlan(key)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(holders) != 2 || holders[0] == holders[1] {
+		t.Fatalf("holders = %q, want two distinct values", holders)
+	}
+}
+
+// FR-048a / D-24: 同じロックオーナーの並行する反映が、互いの変更を消さない。
+func TestApplyConcurrentSameOwner(t *testing.T) {
+	srv := dpftest.New(t, applyZone())
+	c := newClient(t, srv)
+	zone, _ := target()
+	names := []string{"_acme-challenge.a.example.jp.", "_acme-challenge.b.example.jp."}
+	var wg sync.WaitGroup
+	errs := make([]error, len(names))
+	for i, n := range names {
+		wg.Add(1)
+		go func(i int, fqdn dnsname.Name) {
+			defer wg.Done()
+			_, errs[i] = c.Apply(context.Background(), zone, fqdn, opts(), noRecheck, presentPlan("KEY"))
+		}(i, dnsname.MustParse(n))
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("Apply %s: %v", names[i], err)
+		}
+	}
+	srv.Lock()
+	defer srv.Unlock()
+	for _, n := range names {
+		if srv.Zone("zone0000000001").Find(n, "TXT") == nil {
+			t.Errorf("%s の TXT が残っていない (並行する反映に上書きされた)", n)
+		}
+	}
+}
+
+// FR-048: 23 文字を超えるロックオーナーは書き込みを試みずに失敗する。
 func TestApplyOwnerTooLong(t *testing.T) {
 	srv := dpftest.New(t, applyZone())
 	c := newClient(t, srv)
 	zone, fqdn := target()
 	o := opts()
-	o.Owner = strings.Repeat("a", 33)
+	o.Owner = strings.Repeat("a", 24)
 	_, err := c.Apply(context.Background(), zone, fqdn, o, noRecheck, presentPlan("KEY"))
 	if !errors.Is(err, dpf.ErrOwnerTooLong) || !dpf.IsPermanent(err) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
-// FR-064 / SC-014: ロックオーナーが 32 文字のとき Description は 49 文字で、切り詰めない。
+// FR-064 / SC-014: ロックオーナーが 23 文字のとき Description は 40 文字で、切り詰めず、
+// 保持者の接尾辞を含めない。
 func TestDescription(t *testing.T) {
-	owner := strings.Repeat("o", 32)
+	owner := strings.Repeat("o", 23)
 	d := dpf.Description(owner)
-	if d != "by cert-manager("+owner+")" || len(d) != 49 {
+	if d != "by cert-manager("+owner+")" || len(d) != 40 {
 		t.Fatalf("Description = %q (%d)", d, len(d))
 	}
 }

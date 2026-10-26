@@ -52,7 +52,7 @@ func TestOptionsReject(t *testing.T) {
 	}
 	cases := map[string]map[string]string{
 		"ロックオーナー未設定":          with(EnvLockOwner, ""),
-		"ロックオーナー 33 文字":       with(EnvLockOwner, strings.Repeat("a", 33)),
+		"ロックオーナー 24 文字":       with(EnvLockOwner, strings.Repeat("a", 24)),
 		"許されない文字":             with(EnvLockOwner, "cluster/a"),
 		"空白":                  with(EnvLockOwner, "cluster a"),
 		"猶予が非正":               with(EnvExpireGrace, "0s"),
@@ -71,10 +71,10 @@ func TestOptionsReject(t *testing.T) {
 	}
 }
 
-// 32 文字ちょうどは受け付ける。
-func TestOptionsOwner32(t *testing.T) {
+// 23 文字ちょうどは受け付ける (FR-048)。
+func TestOptionsOwner23(t *testing.T) {
 	if _, err := OptionsFromEnv(env(map[string]string{
-		EnvLockOwner: strings.Repeat("a", 32), EnvPodNamespace: "ns",
+		EnvLockOwner: strings.Repeat("a", 23), EnvPodNamespace: "ns",
 	})); err != nil {
 		t.Fatal(err)
 	}
