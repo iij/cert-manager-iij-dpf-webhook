@@ -3,7 +3,7 @@
 # ツールの版は本ファイルが唯一の出典である。CI は本ファイルのターゲットを経由して
 # 実行し、自前で版を持たない (憲章「開発ワークフローと品質ゲート」)。
 # Go の版は go.mod の toolchain が唯一の出典である。
-GOLANGCI_LINT_VERSION ?= v2.13.2
+GOLANGCI_LINT_VERSION ?= v2.15.0
 GOVULNCHECK_VERSION   ?= v1.7.0
 GO_LICENSES_VERSION   ?= v2.0.1
 BETTERLEAKS_VERSION   ?= v1.9.0
