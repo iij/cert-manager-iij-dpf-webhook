@@ -199,7 +199,7 @@ Certificate がそれぞれのトークンで処理されること、および�
 - [X] T084 [US2] `internal/solver/config.go` に `AllowAmbientCredentials` による取得元 namespace の決定を実装する。`false` で他 namespace が指定された場合は失敗させ、`ResourceNamespace` へ読み替えない (FR-006〜007)
 - [X] T085 [US2] `internal/tokensource/provider.go` に恒久的／一時的な失敗の分類を実装する。`misc/k8s` のエラー型で判別する (D-09 / FR-008〜010)
 - [X] T086 [US2] `deploy/chart/templates/rbac.yaml` に、対象 namespace を列挙して Role/RoleBinding のみで構成できる形を追加する。ClusterRole による全 namespace への付与を唯一の選択肢としない (D-08)
-- [X] T087 [US2] `test/e2e/us2_namespaced_test.go` に、2 つの namespace を用いた実環境検証を書く。**(実装時の注記)** クラスタの検証は、`tokenSecrets.namespaces` に `E2E_US2_NAMESPACES` (既定 `e2e-team-a,e2e-team-b`) を与えてチャートを導入し、その namespace を作っておく必要がある (T124)
+- [X] T087 [US2] `test/e2e/us2_namespaced_test.go` に、2 つの namespace を用いた実環境検証を書く。**(実装時の注記)** クラスタの検証は、`tokenSecrets.namespaces` に `E2E_US2_NAMESPACES` (既定 `e2e-team-a,e2e-team-b`) を与えてチャートを導入し、その namespace を作っておく必要がある (T124)。CI での実行で、同じ Pod に並行して届いた要求の間でゾーンロックの排他が成立しない不具合が見つかり、保持者を取得ごとに一意にした (research.md D-24)。並行する反映は `TestPremiseSameOwnerConcurrency` で確かめる
 - [X] T088 [US2] `CHANGELOG.md` の `Unreleased` に US2 が加えた利用者に見える挙動を記録する。`AllowAmbientCredentials` による取得元 namespace の決定、`tokenSecretRef.namespace` の扱い、恒久的／一時的な失敗の分類、namespace を列挙した RBAC の構成が対象
 
 **Checkpoint D**: US1 と US2 が独立に成立する

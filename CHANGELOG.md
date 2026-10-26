@@ -29,7 +29,7 @@
 - **後片付け (CleanUp) は RDATA を削除しない。** 使用済みの RDATA と記録 (レコードのラベル
   `expire.acme.dns-platform.jp/<識別値>`) は期限 (既定 1 時間) を過ぎたのち、同じ名前に対する
   次の操作で回収される
-- 配備単位の設定 (環境変数): `DPF_WEBHOOK_LOCK_OWNER` (必須。1〜32 文字)、
+- 配備単位の設定 (環境変数): `DPF_WEBHOOK_LOCK_OWNER` (必須。1〜23 文字)、
   `DPF_WEBHOOK_EXPIRE_GRACE`、`DPF_WEBHOOK_EXPIRE_THRESHOLD`、`DPF_WEBHOOK_OPERATION_DEADLINE`
   (既定 5 分)、`DPF_WEBHOOK_LOCK_TTL`、`DPF_WEBHOOK_LOCK_WAIT`、`DPF_WEBHOOK_LOG_LEVEL`、
   `POD_NAMESPACE`。必須設定が不足していれば起動しない
@@ -67,6 +67,9 @@
 - トークンの取得の失敗の分類: Secret 不在・key 不在・値が空・読み取り権限なしは恒久的な失敗とし、
   再試行しない。Kubernetes API への到達失敗などは一時的な失敗とし、1 回の読み出しにつき
   3 回まで試行する。分類はログの `failure` (`permanent` / `temporary`) に記録する
+- ゾーンロックの保持者はロックオーナーに取得ごとの接尾辞 (`-` と 8 桁の 16 進) を付けた値とする。
+  同じ配備に並行して届いた要求や、更新中に並存する新旧の Pod の間でも排他が成立する。
+  Description (`by cert-manager(<ロックオーナー>)`) には接尾辞を付けない
 - DPF がトークンを無効と応答した場合 (`400 ParameterError`、`attribute` が `access_token`) は
   恒久的な失敗とする。その他の DPF のエラー応答は一時的な失敗とする
 - トークンは要求のたびに Secret から読む。ローテーションや Secret の作成・修正は再起動なしに反映される

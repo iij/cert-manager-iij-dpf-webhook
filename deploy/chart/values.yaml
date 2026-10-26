@@ -9,7 +9,7 @@
 groupName: acme.dns-platform.jp
 
 # lockOwner はゾーンロックの保持者 (必須)。複数のクラスタが同じゾーンを更新する場合に
-# どの配備かを区別できる値にする。1〜32 文字、英数字と . - _ のみ。
+# どの配備かを区別できる値にする。1〜23 文字、英数字と . - _ のみ。
 lockOwner: ""
 
 # certManager は cert-manager 本体の配置。cert-manager の ServiceAccount に solver の

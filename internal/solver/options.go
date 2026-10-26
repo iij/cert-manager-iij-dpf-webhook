@@ -21,8 +21,8 @@ const (
 	EnvPodNamespace      = "POD_NAMESPACE"
 )
 
-// maxLockOwnerLen はロックオーナーの上限 (dpf-go v0.6.0 の保持者の上限。FR-048)。
-const maxLockOwnerLen = 32
+// maxLockOwnerLen はロックオーナーの上限である (FR-048)。保持者の接尾辞の分を除く (D-24)。
+const maxLockOwnerLen = dpf.MaxOwnerLen
 
 // ErrInvalidOptions は配備単位の設定が不足または不正な場合に返される。起動を中止する (FR-050)。
 var ErrInvalidOptions = errors.New("invalid deployment options")
@@ -117,7 +117,7 @@ func (o Options) Validate() error {
 	return nil
 }
 
-// validateLockOwner はロックオーナーが 1〜32 文字で、英数字と . - _ のみからなることを確かめる (FR-048)。
+// validateLockOwner はロックオーナーが 1〜23 文字で、英数字と . - _ のみからなることを確かめる (FR-048)。
 func validateLockOwner(owner string) error {
 	if owner == "" {
 		return fmt.Errorf("%w: %s is required", ErrInvalidOptions, EnvLockOwner)

@@ -32,7 +32,8 @@ kubectl -n cert-manager create secret generic dpf-token --from-file=token=./toke
 
 `lockOwner` は必須です。ゾーンロックの保持者と、DPF の変更履歴の Description
 (`by cert-manager(<lockOwner>)`) に用います。複数のクラスタが同じゾーンを更新する場合は、
-クラスタを区別できる値にしてください (1〜32 文字、英数字と `.` `-` `_`)。
+クラスタを区別できる値にしてください (1〜23 文字、英数字と `.` `-` `_`)。
+ゾーンロックのラベル (`lock.dpf-go`) には、取得ごとに `-` と 8 桁の 16 進を付けた値が入ります。
 
 ```bash
 helm install dpf-webhook oci://ghcr.io/iij/charts/cert-manager-iij-dpf-webhook \

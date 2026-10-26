@@ -4,6 +4,8 @@ package dpf
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"log/slog"
 	"maps"
@@ -27,11 +29,16 @@ const (
 	DefaultLockWait = 5 * time.Second
 	// ChallengeTTL はチャレンジレコードを新たに作成するときの TTL (秒) である (FR-032)。
 	ChallengeTTL int32 = 60
+	// MaxOwnerLen はロックオーナーの上限である (FR-048)。dpf-go v0.6.0 の保持者の上限 32 文字から、
+	// 保持者の接尾辞 ("-" と 8 桁の 16 進) の 9 文字を除いたものである。
+	MaxOwnerLen = 23
+	// holderSuffixBytes は保持者の接尾辞のランダム値のバイト数である (16 進で 8 桁)。
+	holderSuffixBytes = 4
 )
 
 // ApplyOptions はゾーンロックの設定である。
 type ApplyOptions struct {
-	// Owner はロックオーナー (配備単位の必須設定) である。1〜32 文字。
+	// Owner はロックオーナー (配備単位の必須設定) である。1〜23 文字。
 	Owner    string
 	LockTTL  time.Duration
 	LockWait time.Duration
@@ -58,12 +65,16 @@ func Description(owner string) string {
 func (c *Client) Apply(ctx context.Context, zone Zone, fqdn dnsname.Name, o ApplyOptions,
 	recheck func() error, plan Planner,
 ) (bool, error) {
+	if len(o.Owner) > MaxOwnerLen {
+		return false, newError(Permanent, ErrOwnerTooLong, "lock owner must be at most %d characters", MaxOwnerLen)
+	}
+	h := lockHolder(o.Owner)
 	applier := utils.NewZoneApplier(c.api.RecordsAPI, c.api.ZonesAPI, c.api.JobsAPI, zone.ID,
-		utils.WithLockOptions(utils.WithOwner(o.Owner), utils.WithTTL(o.LockTTL)),
+		utils.WithLockOptions(utils.WithOwner(h), utils.WithTTL(o.LockTTL)),
 		utils.WithHoldOptions(utils.WithLockWait(o.LockWait)),
 	)
 
-	log := observability.Logger(ctx).With("zone", zone.Name.String(), "zoneID", zone.ID, "owner", o.Owner)
+	log := observability.Logger(ctx).With("zone", zone.Name.String(), "zoneID", zone.ID, "owner", o.Owner, "holder", h)
 	var ownErr error
 	applied, locked := false, false
 	var change []any // 加除の差分 (FR-088a / FR-089)
@@ -132,6 +143,15 @@ func (c *Client) Apply(ctx context.Context, zone Zone, fqdn dnsname.Name, o Appl
 			append(change, "description", Description(o.Owner), "result", result)...)
 	}
 	return applied && err == nil, err
+}
+
+// lockHolder はゾーンロックの保持者を返す (FR-048a / D-24)。取得ごとに異なる値とする。
+// dpf-go は保持者がインスタンスごとに一意であることを前提に排他を判定するため、同じ配備の
+// 並行する要求や、更新中に並存する新旧の Pod が同じ保持者を用いてはならない。
+func lockHolder(owner string) string {
+	var b [holderSuffixBytes]byte
+	_, _ = rand.Read(b[:]) // crypto/rand.Read は失敗しない
+	return owner + "-" + hex.EncodeToString(b[:])
 }
 
 // diff は対象名の TXT の変更を、操作種別と加除した RDATA・ラベルで表す。
