@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # 実環境での検証 (憲章「実環境での検証」/ tasks.md T119, T120, T124)。
+# リリースのためのブランチ (release/*) を main へマージする PR と、手動の実行に限って行う。
+# 検証用ゾーンを変更し時間もかかるため、それ以外の PR では行わない (手元では make e2e)。
 # 実行ごとに kind のクラスタを作り、cert-manager と、同じ実行で作ったイメージを用いた本チャートを
 # 導入する。手順は手元と同じ Makefile の e2e-* ターゲット (scripts/e2e-kind.sh) を用い、版は Makefile
 # が持つ。検証用ゾーンを共有するため並列に実行せず、後続の実行を待たせる。
@@ -10,7 +12,6 @@ name: e2e
 
 on:
   pull_request:
-  push:
     branches: [main]
   workflow_dispatch:
 
@@ -30,6 +31,7 @@ env:
 
 jobs:
   e2e:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

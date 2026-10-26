@@ -70,4 +70,5 @@ go test ./test/integration/ -run TestChart   # チャートの検証 (helm が�
 make e2e            # kind のクラスタを作り (再利用)、チャートを導入して e2e を直列に実行する
 make e2e-handshake  # 集約層以外からの接続の拒否のみ (DPF の資格情報不要。e2e-up の後)
 make e2e-down       # kind のクラスタを破棄する
+# CI の e2e (.github/workflows/e2e.yml) は release/* から main への PR と手動の実行に限る
 ```
