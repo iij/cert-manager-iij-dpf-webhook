@@ -363,7 +363,8 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			kept = append(kept, rec)
 		}
 		if !found {
-			writeError(w, http.StatusNotFound, "NotFound", "not_found", "record")
+			// 実 DPF は対象が無い場合に 404 ではなく 400 ParameterError (not_found / record) を返す。
+			writeError(w, http.StatusBadRequest, "ParameterError", "not_found", "record")
 			return
 		}
 		z.Records = kept
@@ -377,7 +378,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		writeError(w, http.StatusNotFound, "NotFound", "not_found", "record")
+		writeError(w, http.StatusBadRequest, "ParameterError", "not_found", "record")
 
 	default:
 		http.NotFound(w, r)

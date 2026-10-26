@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -295,36 +294,6 @@ func TestApplyLockHolderUniquePerAcquisition(t *testing.T) {
 	}
 	if len(holders) != 2 || holders[0] == holders[1] {
 		t.Fatalf("holders = %q, want two distinct values", holders)
-	}
-}
-
-// FR-048a / D-24: 同じロックオーナーの並行する反映が、互いの変更を消さない。
-func TestApplyConcurrentSameOwner(t *testing.T) {
-	srv := dpftest.New(t, applyZone())
-	c := newClient(t, srv)
-	zone, _ := target()
-	names := []string{"_acme-challenge.a.example.jp.", "_acme-challenge.b.example.jp."}
-	var wg sync.WaitGroup
-	errs := make([]error, len(names))
-	for i, n := range names {
-		wg.Add(1)
-		go func(i int, fqdn dnsname.Name) {
-			defer wg.Done()
-			_, errs[i] = c.Apply(context.Background(), zone, fqdn, opts(), noRecheck, presentPlan("KEY"))
-		}(i, dnsname.MustParse(n))
-	}
-	wg.Wait()
-	for i, err := range errs {
-		if err != nil {
-			t.Fatalf("Apply %s: %v", names[i], err)
-		}
-	}
-	srv.Lock()
-	defer srv.Unlock()
-	for _, n := range names {
-		if srv.Zone("zone0000000001").Find(n, "TXT") == nil {
-			t.Errorf("%s の TXT が残っていない (並行する反映に上書きされた)", n)
-		}
 	}
 }
 

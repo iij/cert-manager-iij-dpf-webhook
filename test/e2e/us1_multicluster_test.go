@@ -68,3 +68,38 @@ func TestUS1MultiCluster(t *testing.T) {
 		t.Fatal("一方の後片付けで RDATA が消えた")
 	}
 }
+
+// D-24 / FR-048a: 同じロックオーナーの配備に並行して届いた要求 (別の名前) が、互いの
+// チャレンジレコードを消さない。保持者が同じだと双方がロックを取得し、後から反映した側の
+// 一括置き換えが先の側の変更を消す (CI の T087 で見つかった)。模擬 DPF はレコードの追加を
+// 同期的に処理するため再現できず、実 DPF で確かめる。
+func TestPremiseSameOwnerConcurrency(t *testing.T) {
+	e := loadEnv(t)
+	labels := []string{"_acme-challenge.e2e-same-a", "_acme-challenge.e2e-same-b"}
+	for _, l := range labels {
+		e.removeRecord(t, l+"."+e.zone.String())
+	}
+	key := "same-" + time.Now().UTC().Format("150405")
+	s := e.newSolver(t, func(o *solver.Options) { o.LockOwner = "e2e-same-owner" })
+
+	var wg sync.WaitGroup
+	errs := make([]error, len(labels))
+	for i, l := range labels {
+		wg.Add(1)
+		go func(i int, l string) {
+			defer wg.Done()
+			errs[i] = s.Present(e.request(whapi.ChallengeActionPresent, l, key))
+		}(i, l)
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("Present %s: %v", labels[i], err)
+		}
+	}
+	for _, l := range labels {
+		if !slices.Contains(values(e.challengeTXT(t, l+"."+e.zone.String())), challenge.QuoteTXT(key)) {
+			t.Errorf("%s の RDATA が並行する反映に消された", l)
+		}
+	}
+}
