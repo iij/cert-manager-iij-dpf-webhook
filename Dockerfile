@@ -8,7 +8,7 @@
 # - /licenses/ に本体と依存のライセンス本文を、モジュールパスの階層を保って置く
 
 # ビルダ。Go の版は go.mod の toolchain に合わせる。musl の版は third_party/musl の本文と一致させる。
-ARG GO_IMAGE=golang:1.27.3-alpine@sha256:b8c9b82affbbb82a020bbcf998dad2ba9516944ac7e883524642a481a9505e9c
+ARG GO_IMAGE=golang:1.27.4-alpine@sha256:0a5f7fe796599ff487605987432e7619ae45beeb2fba4c2ce0b907879932aebf
 
 FROM ${GO_IMAGE} AS build
 ARG MUSL_VERSION=1.2.6
